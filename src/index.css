@@ -1,0 +1,15 @@
+* {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+html, body, #root {
+  min-height: 100%;
+}
+
+body {
+  background: linear-gradient(160deg, #0D1B2A 0%, #112233 60%, #0A2240 100%);
+  font-family: 'Lato', sans-serif;
+  color: #F5F0E8;
+}
