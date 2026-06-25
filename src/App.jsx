@@ -1,7 +1,7 @@
 import { useState, useEffect } from "react";
 import "./App.css";
 
-const API_URL = "http://localhost:3001/api/daily-ayah";
+const API_URL = "/api/daily-ayah";
 
 const GeometricWatermark = () => (
   <svg
