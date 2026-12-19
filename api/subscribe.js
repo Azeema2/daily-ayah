@@ -17,13 +17,39 @@ function isValidSubscription(sub) {
   }
 }
 
+const TIME_RE = /^([01]\d|2[0-3]):[0-5]\d$/;
+const DEFAULT_TIMES = ["08:00", "20:00"];
+
+function isValidTimezone(tz) {
+  try {
+    new Intl.DateTimeFormat("en-US", { timeZone: tz });
+    return typeof tz === "string" && tz.length < 64;
+  } catch {
+    return false;
+  }
+}
+
 export default async function handler(req, res) {
   try {
     const body = await readJsonBody(req);
 
     if (req.method === "POST") {
-      if (!isValidSubscription(body)) return res.status(400).json({ error: "Invalid subscription" });
-      await saveSubscription({ endpoint: body.endpoint, keys: { p256dh: body.keys.p256dh, auth: body.keys.auth } });
+      // Body: { subscription, times: ["HH:MM", "HH:MM"], timezone }. A bare subscription also works.
+      const sub = body.subscription || body;
+      if (!isValidSubscription(sub)) return res.status(400).json({ error: "Invalid subscription" });
+
+      const times = body.times ?? DEFAULT_TIMES;
+      if (!Array.isArray(times) || times.length !== 2 || !times.every((t) => TIME_RE.test(t)) || times[0] === times[1]) {
+        return res.status(400).json({ error: "Pick two different times (HH:MM)" });
+      }
+      const timezone = body.timezone ?? "UTC";
+      if (!isValidTimezone(timezone)) return res.status(400).json({ error: "Invalid timezone" });
+
+      await saveSubscription(
+        { endpoint: sub.endpoint, keys: { p256dh: sub.keys.p256dh, auth: sub.keys.auth } },
+        times,
+        timezone
+      );
       return res.status(201).json({ ok: true });
     }
 

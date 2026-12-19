@@ -5,11 +5,13 @@
 The app is an installable PWA (`public/manifest.webmanifest`) with a service worker (`public/sw.js`)
 that shows Web Push notifications. On iPhone/iPad this needs **iOS 16.4 or later**, and it only works
 once the site has been **added to the Home Screen and opened from there** — Safari tabs can't receive push.
-The app shows install instructions to iOS users who open it in Safari, and a "Remind me daily" button
-once it's opened from the Home Screen.
+The app shows install instructions to iOS users who open it in Safari. Once it's opened from the Home
+Screen, each user picks **two reminder times a day**, saved with their own timezone.
 
-A Vercel Cron job (`vercel.json`) calls `/api/send-daily` every day at 05:00 UTC, which sends that
-day's ayah to every subscriber. Tapping the notification opens `/?ayah=N`, the same ayah it previewed.
+A GitHub Actions timer (`.github/workflows/send-notifications.yml`) calls `/api/send-notifications` every
+10 minutes. It sends a reminder to everyone whose chosen time has passed today and who hasn't had it yet
+(up to 3 hours late, so a delayed GitHub run still delivers). Tapping a notification opens `/?ayah=N`, the
+same ayah it previewed.
 
 ### Setup (one time, in Vercel)
 
@@ -17,7 +19,7 @@ day's ayah to every subscriber. Tapping the notification opens `/?ayah=N`, the s
    (Vercel: *Storage → Supabase*, or Supabase's Vercel integration). That adds `SUPABASE_URL` and
    `SUPABASE_SERVICE_ROLE_KEY`; if you set them by hand, both are in Supabase under *Project Settings → API*.
    Then in Supabase open *SQL Editor → New query*, paste [supabase/push_subscriptions.sql](supabase/push_subscriptions.sql)
-   and click **Run** to create the `push_subscriptions` table.
+   and click **Run** to create the `push_subscriptions` table. It's safe to run again after updates.
 2. **VAPID keys** — generate once and keep the private key secret:
    ```
    npx web-push generate-vapid-keys
@@ -31,15 +33,19 @@ day's ayah to every subscriber. Tapping the notification opens `/?ayah=N`, the s
    | `VAPID_SUBJECT` | `mailto:you@yourdomain.com` (Apple rejects pushes without a valid one) |
    | `CRON_SECRET` | any long random string — Vercel Cron sends it, so outsiders can't trigger sends |
 
-4. Redeploy. Push requires HTTPS, so test on the deployed URL, not `localhost` on your phone.
+4. **GitHub secret for the timer** — in the GitHub repo: *Settings → Secrets and variables → Actions →
+   New repository secret*, name `CRON_SECRET`, same value as on Vercel.
+5. Redeploy. Push requires HTTPS, so test on the deployed URL, not `localhost` on your phone.
 
-### Sending a test notification now
+### Running the timer by hand
+
+In GitHub: *Actions → Send reminders → Run workflow*. Or:
 
 ```
-curl -H "Authorization: Bearer <CRON_SECRET>" https://<your-app>.vercel.app/api/send-daily
+curl -H "Authorization: Bearer <CRON_SECRET>" https://daily-ayah-bay.vercel.app/api/send-notifications
 ```
 
-To change the time, edit the cron `schedule` in `vercel.json` (it's in UTC).
+This only sends to people whose reminder time is due, so set one of your times a few minutes ahead to test.
 
 ---
 

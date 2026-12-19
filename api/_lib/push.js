@@ -1,7 +1,7 @@
 import * as webpush from "web-push";
 import { createClient } from "@supabase/supabase-js";
 
-const TABLE = "push_subscriptions"; // columns: endpoint (text, primary key), subscription (jsonb)
+const TABLE = "push_subscriptions"; // see supabase/push_subscriptions.sql for the columns
 
 let supabase;
 export function getDb() {
@@ -27,10 +27,69 @@ export function getWebPush() {
   return webpush;
 }
 
-export async function saveSubscription(sub) {
+// Current date ("YYYY-MM-DD") and time ("HH:MM") in a timezone.
+export function localNow(timezone, now = new Date()) {
+  const parts = Object.fromEntries(
+    new Intl.DateTimeFormat("en-CA", {
+      timeZone: timezone,
+      year: "numeric",
+      month: "2-digit",
+      day: "2-digit",
+      hour: "2-digit",
+      minute: "2-digit",
+      hourCycle: "h23",
+    })
+      .formatToParts(now)
+      .map((p) => [p.type, p.value])
+  );
+  return { date: `${parts.year}-${parts.month}-${parts.day}`, time: `${parts.hour}:${parts.minute}` };
+}
+
+// Sends each user's reminder once their chosen time has passed today, at most MAX_LATE_MINUTES late.
+const MAX_LATE_MINUTES = 3 * 60;
+
+function minutes(hhmm) {
+  const [h, m] = hhmm.split(":").map(Number);
+  return h * 60 + m;
+}
+
+// Which reminder slots (1 and/or 2) are due for this row right now.
+export function dueSlots(row, now = new Date()) {
+  const { date, time } = localNow(row.timezone || "UTC", now);
+  const nowMin = minutes(time);
+  return [1, 2].filter((slot) => {
+    const t = row[`time${slot}`];
+    if (!t || row[`last_sent${slot}`] === date) return false;
+    const late = nowMin - minutes(t);
+    return late >= 0 && late <= MAX_LATE_MINUTES;
+  }).map((slot) => ({ slot, date }));
+}
+
+export async function saveSubscription(sub, times, timezone) {
+  // A time that has already passed today counts as sent, so saving doesn't fire a reminder right away.
+  const { date, time } = localNow(timezone);
   const { error } = await getDb()
     .from(TABLE)
-    .upsert({ endpoint: sub.endpoint, subscription: sub }, { onConflict: "endpoint" });
+    .upsert(
+      {
+        endpoint: sub.endpoint,
+        subscription: sub,
+        time1: times[0],
+        time2: times[1],
+        timezone,
+        last_sent1: times[0] <= time ? date : null,
+        last_sent2: times[1] <= time ? date : null,
+      },
+      { onConflict: "endpoint" }
+    );
+  if (error) throw new Error(error.message);
+}
+
+export async function markSent(endpoint, slot, localDate) {
+  const { error } = await getDb()
+    .from(TABLE)
+    .update({ [`last_sent${slot}`]: localDate })
+    .eq("endpoint", endpoint);
   if (error) throw new Error(error.message);
 }
 
@@ -39,16 +98,17 @@ export async function removeSubscription(endpoint) {
   if (error) throw new Error(error.message);
 }
 
+// Returns full rows: { endpoint, subscription, time1, time2, timezone, last_sent1, last_sent2 }.
 export async function listSubscriptions() {
   const subs = [];
   const pageSize = 1000;
   for (let from = 0; ; from += pageSize) {
     const { data, error } = await getDb()
       .from(TABLE)
-      .select("subscription")
+      .select("endpoint, subscription, time1, time2, timezone, last_sent1, last_sent2")
       .range(from, from + pageSize - 1);
     if (error) throw new Error(error.message);
-    subs.push(...data.map((row) => row.subscription));
+    subs.push(...data);
     if (data.length < pageSize) return subs;
   }
 }

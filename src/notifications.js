@@ -38,8 +38,42 @@ export async function getExistingSubscription() {
   return reg.pushManager.getSubscription();
 }
 
+const TIMES_KEY = "reminderTimes";
+export const DEFAULT_TIMES = ["08:00", "20:00"];
+
+export function getSavedTimes() {
+  try {
+    const t = JSON.parse(localStorage.getItem(TIMES_KEY));
+    if (Array.isArray(t) && t.length === 2) return t;
+  } catch {
+    // ignore bad saved value
+  }
+  return DEFAULT_TIMES;
+}
+
+function userTimezone() {
+  return Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC";
+}
+
+async function saveOnServer(subscription, times) {
+  const res = await fetch("/api/subscribe", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ subscription, times, timezone: userTimezone() }),
+  });
+  if (!res.ok) throw new Error("Could not save subscription");
+  localStorage.setItem(TIMES_KEY, JSON.stringify(times));
+}
+
+// Change the reminder times for an existing subscription.
+export async function updateReminderTimes(times) {
+  const subscription = await getExistingSubscription();
+  if (!subscription) throw new Error("not-subscribed");
+  await saveOnServer(subscription, times);
+}
+
 // Must be called from a user gesture (button tap) — iOS rejects it otherwise.
-export async function subscribeToPush() {
+export async function subscribeToPush(times) {
   const permission = await Notification.requestPermission();
   if (permission !== "granted") throw new Error("permission-denied");
 
@@ -55,12 +89,7 @@ export async function subscribeToPush() {
       applicationServerKey: urlBase64ToUint8Array(publicKey),
     }));
 
-  const res = await fetch("/api/subscribe", {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(subscription),
-  });
-  if (!res.ok) throw new Error("Could not save subscription");
+  await saveOnServer(subscription, times);
   return subscription;
 }
 

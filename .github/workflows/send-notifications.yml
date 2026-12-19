@@ -1,0 +1,21 @@
+name: Send reminders
+
+# Every 10 minutes, ask the site to send any reminders that are due.
+# Needs a repository secret named CRON_SECRET (same value as on Vercel).
+on:
+  schedule:
+    - cron: "*/10 * * * *"
+  workflow_dispatch: {}
+
+jobs:
+  send:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Call /api/send-notifications
+        env:
+          CRON_SECRET: ${{ secrets.CRON_SECRET }}
+          SITE_URL: https://daily-ayah-bay.vercel.app
+        run: |
+          if [ -z "$CRON_SECRET" ]; then echo "CRON_SECRET repository secret is not set yet; skipping."; exit 0; fi
+          curl --fail-with-body -sS -H "Authorization: Bearer $CRON_SECRET" "$SITE_URL/api/send-notifications"
