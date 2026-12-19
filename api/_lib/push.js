@@ -1,18 +1,18 @@
 import * as webpush from "web-push";
-import { Redis } from "@upstash/redis";
+import { createClient } from "@supabase/supabase-js";
 
-const SUBS_KEY = "push:subscriptions"; // Redis hash: endpoint -> subscription JSON
+const TABLE = "push_subscriptions"; // columns: endpoint (text, primary key), subscription (jsonb)
 
-let redis;
-export function getRedis() {
-  if (!redis) {
-    // Works with both Vercel's Upstash integration (KV_*) and plain Upstash (UPSTASH_*) env vars.
-    const url = process.env.UPSTASH_REDIS_REST_URL || process.env.KV_REST_API_URL;
-    const token = process.env.UPSTASH_REDIS_REST_TOKEN || process.env.KV_REST_API_TOKEN;
-    if (!url || !token) throw new Error("Redis is not configured");
-    redis = new Redis({ url, token });
+let supabase;
+export function getDb() {
+  if (!supabase) {
+    // Vercel's Supabase integration sets these; the service role key stays server-side only.
+    const url = process.env.SUPABASE_URL || process.env.NEXT_PUBLIC_SUPABASE_URL;
+    const key = process.env.SUPABASE_SERVICE_ROLE_KEY;
+    if (!url || !key) throw new Error("Supabase is not configured");
+    supabase = createClient(url, key, { auth: { persistSession: false } });
   }
-  return redis;
+  return supabase;
 }
 
 let vapidReady = false;
@@ -28,17 +28,29 @@ export function getWebPush() {
 }
 
 export async function saveSubscription(sub) {
-  await getRedis().hset(SUBS_KEY, { [sub.endpoint]: JSON.stringify(sub) });
+  const { error } = await getDb()
+    .from(TABLE)
+    .upsert({ endpoint: sub.endpoint, subscription: sub }, { onConflict: "endpoint" });
+  if (error) throw new Error(error.message);
 }
 
 export async function removeSubscription(endpoint) {
-  await getRedis().hdel(SUBS_KEY, endpoint);
+  const { error } = await getDb().from(TABLE).delete().eq("endpoint", endpoint);
+  if (error) throw new Error(error.message);
 }
 
 export async function listSubscriptions() {
-  const all = (await getRedis().hgetall(SUBS_KEY)) || {};
-  // @upstash/redis auto-parses JSON values, so entries may already be objects.
-  return Object.values(all).map((v) => (typeof v === "string" ? JSON.parse(v) : v));
+  const subs = [];
+  const pageSize = 1000;
+  for (let from = 0; ; from += pageSize) {
+    const { data, error } = await getDb()
+      .from(TABLE)
+      .select("subscription")
+      .range(from, from + pageSize - 1);
+    if (error) throw new Error(error.message);
+    subs.push(...data.map((row) => row.subscription));
+    if (data.length < pageSize) return subs;
+  }
 }
 
 export async function readJsonBody(req) {

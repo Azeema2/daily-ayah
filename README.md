@@ -13,9 +13,11 @@ day's ayah to every subscriber. Tapping the notification opens `/?ayah=N`, the s
 
 ### Setup (one time, in Vercel)
 
-1. **Storage for subscriptions** — in the Vercel dashboard: *Storage → Create → Upstash for Redis*,
-   and connect it to this project. That adds `KV_REST_API_URL` and `KV_REST_API_TOKEN` automatically.
-   (Plain `UPSTASH_REDIS_REST_URL` / `UPSTASH_REDIS_REST_TOKEN` also work.)
+1. **Storage for subscriptions (Supabase)** — connect a Supabase project to this Vercel project
+   (Vercel: *Storage → Supabase*, or Supabase's Vercel integration). That adds `SUPABASE_URL` and
+   `SUPABASE_SERVICE_ROLE_KEY`; if you set them by hand, both are in Supabase under *Project Settings → API*.
+   Then in Supabase open *SQL Editor → New query*, paste [supabase/push_subscriptions.sql](supabase/push_subscriptions.sql)
+   and click **Run** to create the `push_subscriptions` table.
 2. **VAPID keys** — generate once and keep the private key secret:
    ```
    npx web-push generate-vapid-keys
