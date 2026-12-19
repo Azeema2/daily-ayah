@@ -68,8 +68,8 @@ export default async function handler(req, res) {
     let hint = "unknown";
     if (/not configured/i.test(msg)) hint = "supabase-env-missing";
     else if (/row-level security|permission denied/i.test(msg)) hint = "use-service-role-key";
-    else if (/column|schema cache/i.test(msg)) hint = "run-latest-sql";
-    else if (/relation .* does not exist|could not find the table/i.test(msg)) hint = "create-table-sql";
+    else if (/relation .* does not exist|could not find the table/i.test(msg)) hint = "table-missing";
+    else if (/column/i.test(msg)) hint = "columns-missing";
     else if (/invalid api key|jwt/i.test(msg)) hint = "check-supabase-key";
     return res.status(500).json({ error: "Could not update subscription", hint });
   }
