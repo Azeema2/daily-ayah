@@ -1,5 +1,6 @@
 import { useState, useEffect } from "react";
 import "./App.css";
+import NotificationToggle from "./NotificationToggle.jsx";
 
 const API_URL = "/api/daily-ayah";
 
@@ -42,7 +43,8 @@ export default function App() {
   const [audioPlaying, setAudioPlaying] = useState(false);
 
   useEffect(() => {
-    fetch(API_URL)
+    const ayahParam = new URLSearchParams(window.location.search).get("ayah");
+    fetch(ayahParam ? `${API_URL}?ayah=${encodeURIComponent(ayahParam)}` : API_URL)
       .then((r) => {
         if (!r.ok) throw new Error("Request failed");
         return r.json();
@@ -173,6 +175,8 @@ export default function App() {
           </>
         )}
       </div>
+
+      <NotificationToggle />
 
       <p className="muted footer-text">
         A new ayah awaits you tomorrow. <br />

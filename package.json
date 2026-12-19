@@ -12,11 +12,13 @@
     "start": "node server/app.js"
   },
   "dependencies": {
+    "@upstash/redis": "^1.41.1",
     "axios": "^1.7.9",
     "cors": "^2.8.5",
     "express": "^4.21.2",
     "react": "^19.2.6",
-    "react-dom": "^19.2.6"
+    "react-dom": "^19.2.6",
+    "web-push": "^4.0.0"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",

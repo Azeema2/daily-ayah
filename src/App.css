@@ -311,3 +311,43 @@
   max-width: 400px;
   line-height: 1.8;
 }
+
+/* ---------- Notifications ---------- */
+.notify-box {
+  margin-top: 28px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  max-width: 400px;
+  text-align: center;
+}
+
+.notify-text {
+  font-size: 13px;
+  line-height: 1.7;
+}
+
+.notify-btn {
+  background: linear-gradient(135deg, #C9A84C, #A8863C);
+  border: none;
+  border-radius: 10px;
+  padding: 11px 24px;
+  color: #0D1B2A;
+  font-weight: 700;
+  font-size: 14px;
+  font-family: 'Lato', sans-serif;
+  cursor: pointer;
+}
+
+.notify-btn.off {
+  background: transparent;
+  border: 1px solid rgba(201, 168, 76, 0.3);
+  color: #C9A84C;
+  font-weight: 400;
+}
+
+.notify-btn:disabled {
+  opacity: 0.6;
+  cursor: default;
+}

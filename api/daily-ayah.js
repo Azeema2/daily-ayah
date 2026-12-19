@@ -28,7 +28,12 @@ function getFormattedDate() {
 }
 
 export default async function handler(req, res) {
-  const ayahNumber = Math.floor(Math.random() * 6236) + 1;
+  // A notification links to /?ayah=N so the page shows the ayah it previewed.
+  const requested = parseInt(req.query?.ayah, 10);
+  const ayahNumber =
+    requested >= 1 && requested <= 6236
+      ? requested
+      : Math.floor(Math.random() * 6236) + 1;
 
   const editions = "quran-uthmani,ar.muyassar,en.asad";
 
