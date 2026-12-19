@@ -63,6 +63,14 @@ export default async function handler(req, res) {
     return res.status(405).json({ error: "Method not allowed" });
   } catch (err) {
     console.error("subscribe error:", err.message);
-    return res.status(500).json({ error: "Could not update subscription" });
+    // A short, safe hint for the most common setup mistakes (no DB details are exposed).
+    const msg = String(err.message);
+    let hint = "unknown";
+    if (/not configured/i.test(msg)) hint = "supabase-env-missing";
+    else if (/row-level security|permission denied/i.test(msg)) hint = "use-service-role-key";
+    else if (/column|schema cache/i.test(msg)) hint = "run-latest-sql";
+    else if (/relation .* does not exist|could not find the table/i.test(msg)) hint = "create-table-sql";
+    else if (/invalid api key|jwt/i.test(msg)) hint = "check-supabase-key";
+    return res.status(500).json({ error: "Could not update subscription", hint });
   }
 }
